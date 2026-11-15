@@ -12,10 +12,11 @@ const code = [
   grab(/function isNonDownloadUrl[\s\S]*?\n  }\n/, 'isNonDownloadUrl'),
   grab(/function detectStrictExtension[\s\S]*?\n  }\n/, 'detectStrictExtension'),
   grab(/function inspectReactFiber[\s\S]*?\n  }\n/, 'inspectReactFiber'),
+  grab(/function entitlementMachineKeys[\s\S]*?\n  }\n/, 'entitlementMachineKeys'),
 ].join('\n');
-const inspect = new Function(
+const { inspectReactFiber: inspect, entitlementMachineKeys } = new Function(
   'document', 'location', 'Node', 'Window', 'isBulkHeaderOrSummaryRow', 'isKeyToken',
-  code + '\nreturn inspectReactFiber;'
+  code + '\nreturn { inspectReactFiber, entitlementMachineKeys };'
 )({ body: {} }, { origin: 'https://www.humblebundle.com' }, class {}, class {}, () => false, () => false);
 
 const h = 'https://cdn.humble.com/humblebundle/';
@@ -34,3 +35,7 @@ assert.strictEqual(m.urlsByExt.pdf, h + 'blackcloak_vol1.pdf?t=st=1~exp=2~hmac=b
 assert.strictEqual(m.urlsByExt.cbz, h + 'blackcloak_vol1.cbz?t=st=1~exp=2~hmac=aa', 'cbz url');
 assert.ok(!m.urlsByExt.torrent, 'torrent must not be registered');
 console.log('fiber test: PASS (pdf and cbz each resolve to their own URL, torrents ignored)');
+
+const fiberEl = { __reactFiber$y: { memoizedProps: {}, return: { memoizedProps: { entitlement: { downloads: [{ key: 'homefires_ebook' }] } }, return: null } }, parentElement: null };
+assert.deepStrictEqual(entitlementMachineKeys(fiberEl), ['homefires_ebook'], 'machine name from entitlement.downloads');
+console.log('fiber test: PASS (machine name read from entitlement.downloads)');

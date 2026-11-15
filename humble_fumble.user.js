@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Humble Bundle Library Resource & Key Downloader
 // @namespace    https://www.humblebundle.com/violentmonkey/library-downloader
-// @version      5.10.2
+// @version      5.10.3
 // @description  Forces binary downloads of PDFs, eBooks, audio, games, and keys into real OS bundle/type subfolders without opening files in browser tabs.
 // @author       HumbleLibraryTools
 // @homepageURL  https://github.com/vindir/humble-fumble
@@ -416,7 +416,7 @@
   function saveKeyToVault(rec) {
     if (!rec || !rec.keyValue) return;
     const v = getSavedKeysVault();
-    const idx = v.findIndex((k) => k.bundleId === rec.bundleId && k.resourceId === rec.resourceId);
+    const idx = v.findIndex((k) => k.bundleId === rec.bundleId && (k.resourceId === rec.resourceId || k.keyValue === rec.keyValue));
     if (idx !== -1) v[idx] = { ...v[idx], ...rec };
     else v.push({ ...rec, savedAt: new Date().toISOString() });
     safeSet(STORAGE_KEYS.SAVED_KEYS_VAULT, v);
@@ -562,6 +562,9 @@
     return res;
   }
 
+  // findRowContainer can return a wrapper that holds only the key button, so the service name (Manning, GOG, ...) may sit one level up.
+  const cardText = (el) => { const c = el.closest && el.closest('.bg-card, li, tr, article'); return c ? c.innerText || '' : ''; };
+
   function scanPageResources() {
     // A running download owns state.bundleId/bundleName; the user may have navigated to another bundle meanwhile.
     if (!document.body || state.isDownloading) return;
@@ -645,7 +648,7 @@
       }
 
       if (/\b(reveal|redeem|claim)\b/i.test(ownText) || el.classList.contains('keyfield') || isKeyToken(ownText)) {
-        const keySvc = (SERVICE_KEY_TYPES.find((s) => s.rx.test(ownText + ' ' + rowText)) || { id: 'steam_key' }).id;
+        const keySvc = (SERVICE_KEY_TYPES.find((s) => s.rx.test(ownText + ' ' + rowText + ' ' + title + ' ' + cardText(el))) || { id: 'steam_key' }).id;
         if (hasRowExt(rowEl, keySvc)) return;
         markRowExt(rowEl, keySvc);
         handledEls.add(el);
@@ -675,7 +678,7 @@
       const rowEl = el.closest('li, tr, article') || findRowContainer(el); // a tight wrapper around the key would hide the product title
       const title = extractRowTitle(rowEl, null);
       const rowText = rowEl ? (rowEl.innerText || rowEl.textContent || '') : '';
-      const keySvc = (SERVICE_KEY_TYPES.find((sv) => sv.rx.test(rowText)) || { id: 'steam_key' }).id;
+      const keySvc = (SERVICE_KEY_TYPES.find((sv) => sv.rx.test(rowText + ' ' + title + ' ' + cardText(el))) || { id: 'steam_key' }).id;
       if (hasRowExt(rowEl, keySvc)) return;
       markRowExt(rowEl, keySvc);
       const normTitle = normalizeForPath(title, 'Key_' + state.resources.length);
@@ -753,12 +756,32 @@
     state.resources.forEach((res) => {
       if (done[res.id] || !res.domElement) return;
       const row = res.wrapperElement || findRowContainer(res.domElement);
-      const machine = ((row && row.innerText) || '').trim().split('\n')[0].trim();
-      if (!/^[a-z0-9_.-]+$/i.test(machine)) return;
-      const legacyId = (res.kind === 'key' ? 'key_' : 'file_') + normalizeForPath(machine) + '_' + res.typeOrExt;
-      if (legacyId !== res.id && done[legacyId]) { done[res.id] = done[legacyId]; changed = true; }
+      const names = [((row && row.innerText) || '').trim().split('\n')[0].trim(), ...entitlementMachineKeys(res.domElement)].filter((n) => /^[a-z0-9_.-]+$/i.test(n));
+      const prefix = res.kind === 'key' ? 'key_' : 'file_';
+      const candidates = names.map((n) => prefix + normalizeForPath(n) + '_' + res.typeOrExt);
+      // Keys were once labelled steam_key whatever the service.
+      if (res.kind === 'key' && res.id.endsWith('_' + res.typeOrExt)) candidates.push(res.id.slice(0, -res.typeOrExt.length) + 'steam_key');
+      const hit = candidates.find((c) => c !== res.id && done[c]);
+      if (hit) { done[res.id] = done[hit]; changed = true; }
     });
     if (changed) { safeSet(STORAGE_KEYS.DOWNLOADED_MAP, map); syncCheckboxesUI(); }
+  }
+
+  // Humble's page data names each download (e.g. "homefires_ebook"); that name is not always shown on screen.
+  function entitlementMachineKeys(el) {
+    const out = [];
+    try {
+      for (let c = el, d = 0; c && c !== document.body && d < 5 && !out.length; d++, c = c.parentElement) {
+        for (const k of Object.keys(c)) {
+          if (!k.startsWith('__reactFiber$')) continue;
+          for (let f = c[k], n = 0; f && n < 9 && !out.length; n++, f = f.return) {
+            const dl = f.memoizedProps && f.memoizedProps.entitlement && f.memoizedProps.entitlement.downloads;
+            if (Array.isArray(dl)) dl.forEach((x) => { if (x && typeof x.key === 'string') out.push(x.key); });
+          }
+        }
+      }
+    } catch (_) {}
+    return out;
   }
   function checkAndUpdatePageCompletionState() {
     const total = state.resources.length;

@@ -1,6 +1,6 @@
 # Userscript manager and browser compatibility
 
-Status below is for `humble_fumble.user.js` v5.10.2. Read the "How this was tested" section before relying on any row marked untested.
+Status below is for `humble_fumble.user.js` v5.10.3. Read the "How this was tested" section before relying on any row marked untested.
 
 ## Summary
 
@@ -46,6 +46,7 @@ Not done: running in real Firefox, real Safari, Tampermonkey, Greasemonkey, or a
 - 5.10.0 adds a third retry after 30 s (retries are now 2 s, 4 s, 30 s, so up to 4 attempts per file) and replaces the per-file progress line with one summary line (`Downloading 12/42 · 5 active · 318 MB saved`) redrawn at most every 250 ms. Per-file percentages are no longer shown. No API changes.
 - 5.10.1 keeps a running download tied to the bundle it started on. Humble navigates between bundles without a page reload, and the single toolbar used to re-read the bundle from the URL (Rescan Page, opening the download dialog) while a run was in flight. The status line now names the bundle (`Downloading "<bundle>" 12/42`, `Finished "<bundle>": ...`), rescans wait until the run ends, and starting a second run during one is refused. Reproduced only on the mock page; the original report was not captured.
 - 5.10.2 (a) restores download badges for rows recorded by older versions under the row's machine name (for example `file_homefires_ebook_epub`) instead of its title (`file_Home_Fires_epub`): on each scan the old record is copied to the current id, so nothing is downloaded again; (b) recognises mixed-case unhyphenated key codes of 16 or more characters, as used by Manning redemption keys, which the uppercase-only pattern skipped. Covered by `node test/keys.test.js`; the badge fix was checked on a mock page (39 of 40 seeded records matched) and the Manning pattern against the live row's shape (a 16-character mixed-case button).
+- 5.10.3 fixes two problems with 5.10.2. (a) The badge restore only read the machine name from the row's visible text, but some bundle pages (for example book bundles) do not show it; it is now also read from Humble's page data (`entitlement.downloads[].key`). Checked against the live Gene Wolfe page by re-running the matching logic outside the script: 38 of 38 rows matched their stored record. (b) A Manning key was labelled `steam_key`: the row finder returned a wrapper holding only the key button (a class name containing `flex-row` matched its row pattern), so the row text had no service name and the label defaulted to Steam. The label now also uses the item title and the enclosing card, the old `steam_key` record is matched so the badge stays, and a key already in the vault is updated rather than duplicated when its id or label changes.
 
 ## APIs the script uses
 
