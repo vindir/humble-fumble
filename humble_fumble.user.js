@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Humble Bundle Library Resource & Key Downloader
 // @namespace    https://www.humblebundle.com/violentmonkey/library-downloader
-// @version      5.10.3
+// @version      5.11.0
 // @description  Forces binary downloads of PDFs, eBooks, audio, games, and keys into real OS bundle/type subfolders without opening files in browser tabs.
 // @author       HumbleLibraryTools
 // @homepageURL  https://github.com/vindir/humble-fumble
@@ -805,11 +805,30 @@
       return allowed && allowed.size > 0 ? allowed.has(r.typeOrExt) : true;
     });
 
+  const nameFromTitle = () => safeGet('hb_name_from_title', true) !== false;
+
+  // Titles can repeat (two rows, same title and format): give later ones _2, _3... so one file never overwrites another.
+  // Assigned over every file on the page in page order, so a name stays the same from run to run.
+  function assignUniqueFileNames() {
+    const used = new Set();
+    state.resources.forEach((r) => {
+      r.targetName = null;
+      if (r.kind === 'key' || !nameFromTitle()) return;
+      const { subFolder, cleanFileName } = getOrganizedPathParts(r);
+      const stem = cleanFileName.slice(0, -(r.typeOrExt.length + 1));
+      let name = cleanFileName;
+      for (let n = 2; used.has(subFolder + '/' + name.toLowerCase()); n++) name = stem + '_' + n + '.' + r.typeOrExt;
+      used.add(subFolder + '/' + name.toLowerCase());
+      r.targetName = name;
+    });
+  }
+
   function getOrganizedPathParts(res, resolvedUrl = null) {
     const bundleFolder = normalizeForPath(state.bundleName, 'Humble_Bundle');
     const subFolder = normalizeForPath(res.typeOrExt, 'other');
-    let baseName = res.fileName || normalizeForPath(res.productTitle, 'item') + '.' + res.typeOrExt;
-    if (resolvedUrl && /^https?:\/\//i.test(resolvedUrl)) {
+    let baseName = res.targetName || res.fileName || normalizeForPath(res.productTitle, 'item') + '.' + res.typeOrExt;
+    // res.fileName is built from the product title; the name in Humble's URL (e.g. comictitlevolume1.pdf) only wins when the option is off.
+    if (!nameFromTitle() && resolvedUrl && /^https?:\/\//i.test(resolvedUrl)) {
       try {
         const uLeaf = decodeURIComponent(new URL(resolvedUrl).pathname).split('/').pop() || '';
         if (uLeaf && /\.[a-z0-9]{2,8}$/i.test(uLeaf)) baseName = uLeaf;
@@ -898,6 +917,8 @@
       '<div style="margin:10px 0;font-size:12px;"><div style="color:#94a3b8;font-size:11px;margin-bottom:5px;">Default behavior skips ' + doneCount + ' already-downloaded item(s).</div>' +
       '<label style="cursor:pointer;display:flex;align-items:center;gap:6px;"><input type="checkbox" id="hb-dl-force-redownload-cb" />' +
       '<span>Force download of items already marked as downloaded in GM Storage</span></label>' +
+      '<label style="cursor:pointer;display:flex;align-items:center;gap:6px;margin-top:8px;"><input type="checkbox" id="hb-dl-name-title-cb" ' + (nameFromTitle() ? 'checked' : '') + ' />' +
+      '<span>Name files from the product title (instead of the name Humble serves)</span></label>' +
       '<label style="display:flex;align-items:center;gap:6px;margin-top:8px;">Simultaneous downloads <input type="number" id="hb-dl-concurrency-input" min="1" max="10" value="' + getConcurrency() + '" style="width:54px;background:#141720;color:#f8fafc;border:1px solid #475569;border-radius:4px;padding:2px 4px;" /><span style="color:#94a3b8;font-size:11px;">1-10, saved</span></label></div>' +
       '<div class="hb-dl-modal-actions"><button type="button" id="hb-dl-modal-cancel" class="hb-dl-btn">Cancel</button>' +
       '<button type="button" id="hb-dl-modal-start" class="hb-dl-btn hb-dl-btn-primary" ' + (defaultCount === 0 ? 'disabled' : '') + '>Start Download (' + defaultCount + ')</button></div></div>';
@@ -930,6 +951,7 @@
       }
       const conc = Math.min(10, Math.max(1, parseInt(backdrop.querySelector('#hb-dl-concurrency-input').value, 10) || DEFAULT_CONCURRENCY));
       safeSet('hb_concurrency', conc);
+      safeSet('hb_name_from_title', Boolean(backdrop.querySelector('#hb-dl-name-title-cb').checked));
       backdrop.remove();
       await runDownloadQueue(q, dirHandle, conc);
     });
@@ -956,6 +978,7 @@
   async function runDownloadQueue(queue, rootDirHandle, concurrency = DEFAULT_CONCURRENCY) {
     if (state.isDownloading || queue.length === 0) return;
     state.isDownloading = true;
+    assignUniqueFileNames();
     updateExecuteButtonLabel();
     let ok = 0, fail = 0;
     const zipEntries = [];

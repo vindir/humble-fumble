@@ -1,6 +1,6 @@
 # Userscript manager and browser compatibility
 
-Status below is for `humble_fumble.user.js` v5.10.3. Read the "How this was tested" section before relying on any row marked untested.
+Status below is for `humble_fumble.user.js` v5.11.0. Read the "How this was tested" section before relying on any row marked untested.
 
 ## Summary
 
@@ -21,6 +21,7 @@ Done, in a Chromium browser pane against a local mock page with one file link an
 - Key vault: Copy, Export JSON, and Export CSV worked, including CSV quoting and the formula-prefix rule.
 - Hydration (v5.5.1): a server-rendered React 18 mock page that hydrates 2.5 seconds after load. v5.5.0 reproduced `Minified React error #418` and `#423` there and lost its inline checkboxes. v5.5.1 added the toolbar at about 3.6 seconds with no React errors, and the checkbox survived; a baseline page with no userscript had no errors. Two further loads matched. The mock is React 18 production; Humble's real app (a different React build, hydrating the whole document) was not available to test, so the fix is unconfirmed on the live site.
 - Concurrency (v5.7.0): a local server counted simultaneous requests while 8 mock files downloaded in zip mode. The peak was 5 and all 8 were saved. The saved setting was written to storage, and a run set to 3 peaked at 3.
+- `node test/names.test.js`: the script's own naming code with the title option on and off, and the duplicate-title suffixes.
 - `node test/keys.test.js`: the script's own key patterns accept hyphenated, uppercase and mixed-case codes and reject ordinary words, machine names and sizes.
 - `node test/fiber.test.js`: the script's own `inspectReactFiber` run on a row shaped like Humble's `signedUrls` (cbz, pdf and torrent entries); fails on the 5.8.0 logic.
 - `node test/zip.test.js`: the generated zip passes Python `zipfile` CRC checks and `unzip -t`. The test fails if the CRC fields are broken.
@@ -47,6 +48,7 @@ Not done: running in real Firefox, real Safari, Tampermonkey, Greasemonkey, or a
 - 5.10.1 keeps a running download tied to the bundle it started on. Humble navigates between bundles without a page reload, and the single toolbar used to re-read the bundle from the URL (Rescan Page, opening the download dialog) while a run was in flight. The status line now names the bundle (`Downloading "<bundle>" 12/42`, `Finished "<bundle>": ...`), rescans wait until the run ends, and starting a second run during one is refused. Reproduced only on the mock page; the original report was not captured.
 - 5.10.2 (a) restores download badges for rows recorded by older versions under the row's machine name (for example `file_homefires_ebook_epub`) instead of its title (`file_Home_Fires_epub`): on each scan the old record is copied to the current id, so nothing is downloaded again; (b) recognises mixed-case unhyphenated key codes of 16 or more characters, as used by Manning redemption keys, which the uppercase-only pattern skipped. Covered by `node test/keys.test.js`; the badge fix was checked on a mock page (39 of 40 seeded records matched) and the Manning pattern against the live row's shape (a 16-character mixed-case button).
 - 5.10.3 fixes two problems with 5.10.2. (a) The badge restore only read the machine name from the row's visible text, but some bundle pages (for example book bundles) do not show it; it is now also read from Humble's page data (`entitlement.downloads[].key`). Checked against the live Gene Wolfe page by re-running the matching logic outside the script: 38 of 38 rows matched their stored record. (b) A Manning key was labelled `steam_key`: the row finder returned a wrapper holding only the key button (a class name containing `flex-row` matched its row pattern), so the row text had no service name and the label defaulted to Steam. The label now also uses the item title and the enclosing card, the old `steam_key` record is matched so the badge stays, and a key already in the vault is updated rather than duplicated when its id or label changes.
+- 5.11.0 names downloaded files from the product title by default (issue #1); a checkbox in the confirmation modal switches back to the name Humble serves. Duplicate title and format pairs get `_2`, `_3`. Covered by `node test/names.test.js`; checked on the mock page in zip mode (entries `Book_0.pdf` ... instead of the served `b0.pdf`).
 
 ## APIs the script uses
 

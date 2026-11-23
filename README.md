@@ -2,7 +2,7 @@
 
 A userscript that adds a download toolbar to your Humble Bundle library. It collects the files (EPUB, PDF, MOBI, audio, game installers) and service keys (Steam, GOG, Manning, Kobo, and others) on a bundle page, then saves them into `Bundle Name/type/file` folders.
 
-Current version: 5.10.3. Primary target: [Violentmonkey](https://violentmonkey.github.io/). Chrome/Edge write straight into a folder you pick; Firefox and Safari get a `.zip` with the same folder layout. See [docs/compatibility.md](docs/compatibility.md) for what has and has not been tested.
+Current version: 5.11.0. Primary target: [Violentmonkey](https://violentmonkey.github.io/). Chrome/Edge write straight into a folder you pick; Firefox and Safari get a `.zip` with the same folder layout. See [docs/compatibility.md](docs/compatibility.md) for what has and has not been tested.
 
 ## Install (Violentmonkey)
 
@@ -64,6 +64,8 @@ Keys are revealed by clicking the page's Reveal button, then read from the page 
 
 Service keys are written as small `.txt` files under `<Bundle>/<service>_key/` (or into the zip) and appear in the **Resources & Keys** drawer. In the drawer, **Copy** copies one key, and **Export JSON** / **Export CSV** save `humble_keys_vault.json` / `.csv`: into `<Bundle>/keys/` in the base folder if one is set, otherwise as a normal browser download. CSV cells that start with `=`, `+`, `-`, or `@` get a leading `'` so spreadsheets do not run them as formulas.
 
+File names: by default each file is named from its product title (`Comic_Title_Volume_1.pdf`) rather than the name Humble serves (`comictitlevolume1.pdf`). Untick **Name files from the product title** in the confirmation modal to keep Humble's names; the choice is saved. Characters that are not allowed in file names become `_`, names are cut at 100 characters, and two rows with the same title and format get `_2`, `_3`. Files you already downloaded keep their old names; re-downloading them with the force option leaves both copies.
+
 Download history is tracked per bundle, so the toolbar can show `N / M Downloaded`.
 
 ## Privacy and permissions
@@ -98,6 +100,7 @@ The zip writer is covered by a test that builds an archive with the script's own
 node test/zip.test.js
 node test/fiber.test.js
 node test/keys.test.js
+node test/names.test.js
 ```
 
 For browser checks without a Humble account (zip mode, concurrency, React hydration), see [test/mock/README.md](test/mock/README.md).
